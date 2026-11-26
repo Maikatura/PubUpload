@@ -773,6 +773,10 @@ button.action-trigger:disabled {
     margin-top: 0.75rem;
 }
 
+.info-section .section-meta a {
+    color: var(--accent);
+}
+
 .info-section .section-text {
     color: var(--text-2);
     font-size: 14px;
