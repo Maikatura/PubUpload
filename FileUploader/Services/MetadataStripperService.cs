@@ -334,8 +334,10 @@ public class MetadataStripperService
 
                 if (label == 0xFF) // application extension
                 {
-                    var appHeader = ReadExactly(input, 11);
-                    var isXmp = appHeader.AsSpan().SequenceEqual("XMP DataXMP"u8);
+                    // Block size byte (always 11) followed by the 8-byte app id + 3-byte auth code.
+                    var appHeader = ReadExactly(input, 12);
+                    if (appHeader[0] != 11) throw new InvalidDataException("Bad GIF application extension");
+                    var isXmp = appHeader.AsSpan(1).SequenceEqual("XMP DataXMP"u8);
                     var subBlocks = MoveSubBlocks(input);
 
                     if (!isXmp)
@@ -350,10 +352,8 @@ public class MetadataStripperService
 
                 output.WriteByte(0x21);
                 output.WriteByte((byte)label);
-                if (label == 0x01) // plain text extension header
-                {
-                    output.Write(ReadExactly(input, 12));
-                }
+                // Graphic control, plain text, etc.: their header is itself the first sub-block
+                // (size byte + fields), so copying sub-blocks covers it.
                 output.Write(MoveSubBlocks(input));
             }
             else if (block == 0x2C) // image descriptor
