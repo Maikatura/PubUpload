@@ -21,6 +21,11 @@ public class FileController : ControllerBase
     // viewer, not the page origin, so a no-script policy without sandbox is enough here.
     private const string PdfCsp = "default-src 'none'; object-src 'self'";
 
+    // Chromium's built-in media player never fetches the video/audio data when the document is
+    // sandboxed, so playback stays stuck at 0:00 (Firefox is unaffected). A media response can only
+    // render as media (nosniff + our own content type) and default-src 'none' still blocks script.
+    private const string MediaCsp = "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'";
+
     private readonly ApplicationDbContext myDbContext;
     private readonly FileStorageService myStorageService;
     private readonly FileValidationService myValidationService;
@@ -190,7 +195,7 @@ public class FileController : ControllerBase
 
             // Content type comes from our own extension map, never from what the uploader claimed.
             var contentType = FileValidationService.GetContentType(file.FileExtension);
-            Response.Headers["Content-Security-Policy"] = contentType == "application/pdf" ? PdfCsp : FileCsp;
+            Response.Headers["Content-Security-Policy"] = GetFileCsp(contentType);
             Response.Headers["Cache-Control"] = "public, max-age=86400";
 
             return new FileStreamResult(fileStream, contentType)
@@ -206,6 +211,14 @@ public class FileController : ControllerBase
             myLogger.LogError(ex, "Error serving file");
             return StatusCode(500, "An error occurred while downloading the file");
         }
+    }
+
+    private static string GetFileCsp(string contentType)
+    {
+        if (contentType == "application/pdf") return PdfCsp;
+        if (contentType.StartsWith("video/", StringComparison.Ordinal) ||
+            contentType.StartsWith("audio/", StringComparison.Ordinal)) return MediaCsp;
+        return FileCsp;
     }
 
     // POST/DELETE only. A GET that deletes gets triggered by link previewers, prefetchers and
